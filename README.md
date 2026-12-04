@@ -276,7 +276,7 @@ Track all your interviews, sessions, and candidates from a unified dashboard. Or
 | Language | TypeScript |
 | Database | [Supabase](https://supabase.com/) (PostgreSQL + Auth + Storage + RLS) |
 | API | [tRPC](https://trpc.io/) |
-| AI / LLM | OpenRouter — `minimax/minimax-m3.1-flash` primary, `tencent/hy4-flash` fallback/repair |
+| AI / LLM | OpenRouter — `z-ai/glm-5.3-flash` primary, `~deepseek/deepseek-flash-latest` fallback, `meta/muse-spark-1.3-contributor` repair |
 | Voice | WebSocket relay server (OpenRouter: `openai/whisper-large-v3-turbo` ASR + `minimax/speech-2.8-turbo` TTS) |
 | UI | [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) + [Radix](https://radix-ui.com/) |
 | Code Editor | [Monaco Editor](https://microsoft.github.io/monaco-editor/) |
@@ -371,7 +371,7 @@ Run Aural on your own servers for full control over data, configuration, and cus
 
 - **Node.js** 20.9+ and npm
 - **Supabase** project (cloud or local via `supabase start`)
-- **OpenRouter API key** — one key (`OPENROUTER_API_KEY`) powers every text LLM path (MiniMax M3.1 Flash primary) plus voice ASR and TTS
+- **OpenRouter API key** — one key (`OPENROUTER_API_KEY`) powers every text LLM path (GLM 5.3 Flash primary) plus voice ASR and TTS
 
 #### 1. Clone and Install
 
@@ -510,21 +510,21 @@ Practice feedback uses the same LLM provider chain as interview generation. Voic
 
 ## AI Provider System
 
-All text LLM paths run on OpenRouter: **`minimax/minimax-m3.1-flash`** primary, **`tencent/hy4-flash`** fallback and structured-output repair. One key: `OPENROUTER_API_KEY` ([openrouter.ai](https://openrouter.ai/)).
+All text LLM paths run on OpenRouter: **`z-ai/glm-5.3-flash`** primary, **`~deepseek/deepseek-flash-latest`** fallback and **`meta/muse-spark-1.3-contributor`** structured-output repair. One key: `OPENROUTER_API_KEY` ([openrouter.ai](https://openrouter.ai/)).
 
 ### How LLMs Are Used
 
-Aural runs all text LLM tasks on a single primary model: **`minimax/minimax-m3.1-flash`** (`OPENROUTER_API_KEY` required).
+Aural runs all text LLM tasks on a single primary model: **`z-ai/glm-5.3-flash`** (`OPENROUTER_API_KEY` required).
 
 | Task | What It Does | Model |
 |------|-------------|-------|
-| **Chat interviewing** | Powers the AI interviewer during live sessions — asks questions, generates follow-ups, adapts tone | `minimax/minimax-m3.1-flash` |
-| **Interview generation** | Generates a complete interview (questions, criteria, settings) from a plain-language description | `minimax/minimax-m3.1-flash` |
-| **Question refinement** | Improves or refines existing interview questions based on feedback | `minimax/minimax-m3.1-flash` |
-| **Practice coaching** | Scores practice answers, streams feedback, generates follow-up coaching, and suggests improved answers | `minimax/minimax-m3.1-flash` |
-| **Report & analysis** | Generates post-interview reports with per-question scores, highlights, and improvement areas | `minimax/minimax-m3.1-flash` |
+| **Chat interviewing** | Powers the AI interviewer during live sessions — asks questions, generates follow-ups, adapts tone | `z-ai/glm-5.3-flash` |
+| **Interview generation** | Generates a complete interview (questions, criteria, settings) from a plain-language description | `z-ai/glm-5.3-flash` |
+| **Question refinement** | Improves or refines existing interview questions based on feedback | `z-ai/glm-5.3-flash` |
+| **Practice coaching** | Scores practice answers, streams feedback, generates follow-up coaching, and suggests improved answers | `z-ai/glm-5.3-flash` |
+| **Report & analysis** | Generates post-interview reports with per-question scores, highlights, and improvement areas | `z-ai/glm-5.3-flash` |
 
-Interview generation, practice coaching, resume parsing and the voice-relay text LLM (interviewer replies, summarization) all run on OpenRouter: primary `minimax/minimax-m3.1-flash`, fallback and structured-output repair `tencent/hy4-flash`. Only `OPENROUTER_API_KEY` is required — text, voice ASR (`openai/whisper-large-v3-turbo`) and voice TTS (`minimax/speech-2.8-turbo`) all ride on it.
+Interview generation, practice coaching, resume parsing and the voice-relay text LLM (interviewer replies, summarization) all run on OpenRouter: primary `z-ai/glm-5.3-flash`, fallback `~deepseek/deepseek-flash-latest`, structured-output repair `meta/muse-spark-1.3-contributor`. Only `OPENROUTER_API_KEY` is required — text, voice ASR (`openai/whisper-large-v3-turbo`) and voice TTS (`minimax/speech-2.8-turbo`) all ride on it.
 
 ---
 
@@ -533,7 +533,7 @@ Interview generation, practice coaching, resume parsing and the voice-relay text
 Aural supports real-time AI voice interviews via a single WebSocket relay server (`server/voice-relay.ts`). ASR, interviewer replies and TTS all go through OpenRouter (`server/voice-audio.ts`, `server/relay-llm.ts`).
 
 - **ASR** — mic audio is VAD-buffered locally (RMS gate + silence window) and each utterance is transcribed with one `POST /audio/transcriptions` call (`openai/whisper-large-v3-turbo`).
-- **LLM** — interviewer replies and per-question context summarization run on `minimax/minimax-m3.1-flash`, with `tencent/hy4-flash` as the transport fallback.
+- **LLM** — interviewer replies and per-question context summarization run on `z-ai/glm-5.3-flash`, with `~deepseek/deepseek-flash-latest` as the transport fallback.
 - **TTS** — replies are synthesized with `POST /audio/speech` (`minimax/speech-2.8-turbo`, raw PCM) and streamed to the browser as 24 kHz PCM.
 
 ```bash

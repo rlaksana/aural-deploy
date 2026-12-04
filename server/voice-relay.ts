@@ -3,13 +3,13 @@
  *
  * Browser ←→ this relay ←→ MiniMax ASR (one-shot speech_to_text per utterance)
  *                         ←→ OpenRouter TTS (minimax/speech-2.8-turbo)
- *                         ←→ MiniMax-M3.1-Flash via OpenRouter (response generation)
+ *                         ←→ GLM 5.3 Flash via OpenRouter (response generation)
  *
  * Architecture:
  *   - Endpointing is local: mic audio is VAD-buffered (RMS gate + silence
  *     window) and transcribed with one POST per utterance (voice-audio.ts).
  *   - TTS synthesizes the full line, then streams the PCM to the browser.
- *   - Chat intelligence via MiniMax-M3.1-Flash (OpenRouter).
+ *   - Chat intelligence via GLM 5.3 Flash (OpenRouter).
  *
  * Key features:
  * - Per-question interview flow with LLM-powered context summarization
@@ -23,6 +23,7 @@ import { randomUUID } from "crypto";
 import { config } from "dotenv";
 import { WebSocket, WebSocketServer } from "ws";
 import { maxFollowUpsForDepth } from "../src/lib/follow-up-depth";
+import { openRouterProviderPref } from "../src/lib/ai/openrouter-routing";
 import { bt, getLanguageKey, ROLE_LABELS, type LangKey } from "../src/lib/i18n";
 import { createLogger } from "../src/lib/logger";
 import { callRelayLLM, logRelayLlmStartup } from "./relay-llm";
@@ -231,9 +232,9 @@ interface AgentContext {
 const VISION_LLM_API_KEY = process.env.VISION_LLM_API_KEY || process.env.OPENROUTER_API_KEY || "";
 const VISION_LLM_BASE_URL =
   process.env.VISION_LLM_BASE_URL || process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
-const VISION_LLM_MODEL = process.env.VISION_LLM_MODEL || "minimax/minimax-m3.1-flash";
+const VISION_LLM_MODEL = process.env.VISION_LLM_MODEL || "z-ai/glm-5.3-flash";
 /** Used when the primary model returns empty text after parsing (vision-specific, shorter path to answer). */
-const VISION_LLM_RETRY_MODEL = process.env.VISION_LLM_RETRY_MODEL || "tencent/hy4-flash";
+const VISION_LLM_RETRY_MODEL = process.env.VISION_LLM_RETRY_MODEL || "~deepseek/deepseek-flash-latest";
 const VISION_LLM_MAX_TOKENS = 1024;
 const WHITEBOARD_SNAPSHOT_REQUEST_TIMEOUT_MS = 2500;
 const WHITEBOARD_VISION_INLINE_TIMEOUT_MS = 1200;
@@ -289,6 +290,9 @@ async function callWhiteboardVisionApi(
     ],
     max_tokens: VISION_LLM_MAX_TOKENS,
   };
+  if (VISION_LLM_BASE_URL.includes("openrouter.ai")) {
+    body.provider = openRouterProviderPref(model);
+  }
   if (!omitTemp) {
     body.temperature = 0.2;
   }

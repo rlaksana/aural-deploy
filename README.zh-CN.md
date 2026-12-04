@@ -182,7 +182,7 @@ Aural 是一个可自主执行结构化访谈的 AI 平台。创建访谈并分�
 | 语言 | TypeScript |
 | 数据库 | [Supabase](https://supabase.com/)（PostgreSQL、Auth、Storage、RLS） |
 | API | [tRPC](https://trpc.io/) |
-| AI / LLM | OpenRouter — 主模型 `minimax/minimax-m3.1-flash`，回退/修复 `tencent/hy4-flash` |
+| AI / LLM | OpenRouter — 主模型 `z-ai/glm-5.3-flash`，回退 `~deepseek/deepseek-flash-latest`，修复 `meta/muse-spark-1.3-contributor` |
 | 语音 | WebSocket 中继服务（OpenRouter：`openai/whisper-large-v3-turbo` ASR + `minimax/speech-2.8-turbo` TTS） |
 | UI | [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) + [Radix](https://radix-ui.com/) |
 | 代码编辑器 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) |
@@ -366,7 +366,7 @@ aural-oss/
 
 ## AI 提供商系统
 
-所有文本 LLM 路径统一运行在 OpenRouter 上：主模型 **`minimax/minimax-m3.1-flash`**，回退与结构化输出修复使用 **`tencent/hy4-flash`**。只需一个密钥：`OPENROUTER_API_KEY`（[openrouter.ai](https://openrouter.ai/)）。
+所有文本 LLM 路径统一运行在 OpenRouter 上：主模型 **`z-ai/glm-5.3-flash`**，回退使用 **`~deepseek/deepseek-flash-latest`**，结构化输出修复使用 **`meta/muse-spark-1.3-contributor`**。只需一个密钥：`OPENROUTER_API_KEY`（[openrouter.ai](https://openrouter.ai/)）。
 
 ---
 
@@ -375,7 +375,7 @@ aural-oss/
 Aural 通过单一独立 WebSocket 服务（`server/voice-relay.ts`）支持实时 AI 语音访谈。ASR、面试官回复和 TTS 全部经 OpenRouter（`server/voice-audio.ts`、`server/relay-llm.ts`）：
 
 - **ASR** — 本地 VAD 缓冲麦克风音频（RMS 门限 + 静音窗口），每段话语调用一次 `POST /audio/transcriptions` 转写（`openai/whisper-large-v3-turbo`）。
-- **LLM** — 面试官回复和逐题上下文摘要运行在 `minimax/minimax-m3.1-flash` 上，`tencent/hy4-flash` 作为传输层回退。
+- **LLM** — 面试官回复和逐题上下文摘要运行在 `z-ai/glm-5.3-flash` 上，`~deepseek/deepseek-flash-latest` 作为传输层回退。
 - **TTS** — 回复通过 `POST /audio/speech` 合成（`minimax/speech-2.8-turbo`，原始 PCM），以 24 kHz PCM 流式发送给浏览器。
 
 ```bash

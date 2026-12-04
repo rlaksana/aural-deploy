@@ -31,7 +31,7 @@ afterEach(() => {
   relayLlm.resetRelayLlmCacheForTests();
 });
 
-test("default primary is minimax/minimax-m3.1-flash via OpenRouter with tencent/hy4-flash fallback", () => {
+test("default primary is z-ai/glm-5.3-flash via OpenRouter with ~deepseek/deepseek-flash-latest fallback", () => {
   withEnv(
     {
       RELAY_LLM_MODEL: undefined,
@@ -44,13 +44,13 @@ test("default primary is minimax/minimax-m3.1-flash via OpenRouter with tencent/
       OPENROUTER_API_KEY: "or-test",
     },
     () => {
-      assert.equal(relayLlm.getRelayLlmModel(), "minimax/minimax-m3.1-flash");
-      assert.equal(relayLlm.getRelayLlmFallbackModel(), "tencent/hy4-flash");
+      assert.equal(relayLlm.getRelayLlmModel(), "z-ai/glm-5.3-flash");
+      assert.equal(relayLlm.getRelayLlmFallbackModel(), "~deepseek/deepseek-flash-latest");
     },
   );
 });
 
-test("RELAY_LLM_MODEL override works and falls back to tencent/hy4-flash", () => {
+test("RELAY_LLM_MODEL override works and falls back to ~deepseek/deepseek-flash-latest", () => {
   withEnv(
     {
       RELAY_LLM_MODEL: "abab6.5s-chat",
@@ -62,7 +62,7 @@ test("RELAY_LLM_MODEL override works and falls back to tencent/hy4-flash", () =>
     },
     () => {
       assert.equal(relayLlm.getRelayLlmModel(), "abab6.5s-chat");
-      assert.equal(relayLlm.getRelayLlmFallbackModel(), "tencent/hy4-flash");
+      assert.equal(relayLlm.getRelayLlmFallbackModel(), "~deepseek/deepseek-flash-latest");
     },
   );
 });
@@ -122,7 +122,7 @@ test("an empty primary completion falls through to the fallback model", async ()
   await withChatStub(
     CLEAN_RELAY_ENV,
     (body) =>
-      body.model === "tencent/hy4-flash"
+      body.model === "~deepseek/deepseek-flash-latest"
         ? { content: "fallback answer" }
         : { content: "", finish: "length" },
     async (bodies) => {
@@ -130,7 +130,7 @@ test("an empty primary completion falls through to the fallback model", async ()
       assert.equal(text, "fallback answer");
       assert.deepEqual(
         bodies.map((b) => b.model),
-        ["minimax/minimax-m3.1-flash", "tencent/hy4-flash"],
+        ["z-ai/glm-5.3-flash", "~deepseek/deepseek-flash-latest"],
       );
     },
   );

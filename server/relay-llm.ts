@@ -1,16 +1,17 @@
 /**
  * Voice-relay text LLM (summaries + interviewer replies).
- * Default: minimax/minimax-m3.1-flash via OpenRouter @ temperature 0,
- * tencent/hy4-flash as the transport fallback.
+ * Default: z-ai/glm-5.3-flash via OpenRouter @ temperature 0,
+ * ~deepseek/deepseek-flash-latest as the transport fallback.
  */
 
 import { GoogleGenAI } from "@google/genai";
 import { createLogger } from "../src/lib/logger";
+import { openRouterProviderPref } from "../src/lib/ai/openrouter-routing";
 
 const log = createLogger("relay-llm");
 
-export const RELAY_LLM_PRIMARY_MODEL = "minimax/minimax-m3.1-flash";
-export const RELAY_LLM_FALLBACK_MODEL = "tencent/hy4-flash";
+export const RELAY_LLM_PRIMARY_MODEL = "z-ai/glm-5.3-flash";
+export const RELAY_LLM_FALLBACK_MODEL = "~deepseek/deepseek-flash-latest";
 
 interface RelayLlmEndpoint {
   model: string;
@@ -211,13 +212,16 @@ async function callOpenAICompatible(
       messages: [{ role: "user", content: prompt }],
       temperature: endpoint.temperature,
       max_tokens: maxTokens,
-      // Voice replies must stay fast: MiniMax M3.1 cannot disable reasoning
-      // ("low" is its floor, and its reasoning tokens share max_tokens);
-      // tencent/hy4-flash can switch reasoning off entirely.
+      // Voice replies must stay fast: reasoning tokens share max_tokens, so
+      // keep effort at "low" unless the model can switch reasoning off
+      // entirely (e.g. tencent/hy4-flash).
       ...(isOpenRouterEndpoint(endpoint.baseUrl)
-        ? endpoint.model.startsWith("tencent/")
-          ? { reasoning: { enabled: false } }
-          : { reasoning: { effort: "low" } }
+        ? {
+            ...(endpoint.model.startsWith("tencent/")
+              ? { reasoning: { enabled: false } }
+              : { reasoning: { effort: "low" } }),
+            provider: openRouterProviderPref(endpoint.model),
+          }
         : {}),
     }),
   });

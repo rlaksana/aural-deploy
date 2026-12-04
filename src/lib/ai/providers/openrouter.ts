@@ -1,15 +1,26 @@
 import OpenAI from "openai";
-import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import type {
+  ChatCompletionCreateParamsNonStreaming,
+  ChatCompletionCreateParamsStreaming,
+  ChatCompletionMessageParam,
+} from "openai/resources/chat/completions";
 import type { LLMProvider, GenerationParams, LLMResponse, LLMMessage } from "../types";
+import { openRouterProviderPref } from "../openrouter-routing";
+
+/** OpenRouter extensions the OpenAI SDK types do not declare. */
+type OpenRouterExtras = {
+  reasoning?: { effort?: string; enabled?: boolean };
+  provider?: { quantizations?: readonly string[] };
+};
+type OpenRouterBody<T> = T & OpenRouterExtras;
 
 /** Strip `thinking` blocks some routed models emit inline. */
 function stripThinking(text: string): string {
   return text.replace(/<think[\s\S]*?<\/think>\s*/g, "").trim();
 }
 
-/** MiniMax M3.1 reasons at "max" by default, and reasoning tokens share
- * max_tokens — at "high" a 700-token call can come back truncated or empty.
- * Default to "low" (measured ~30-80 reasoning tokens); callers may raise it. */
+/** Reasoning tokens share max_tokens, so a short call can come back truncated
+ * or empty at higher effort. Default to "low"; callers may raise it. */
 function reasoningParams(params: GenerationParams) {
   return { reasoning: { effort: params.reasoningEffort ?? "low" } };
 }
@@ -18,8 +29,8 @@ function reasoningParams(params: GenerationParams) {
 export class OpenRouterProvider implements LLMProvider {
   id = "openrouter";
   name = "OpenRouter";
-  models = ["minimax/minimax-m3.1-flash", "tencent/hy4-flash"];
-  defaultModel = "minimax/minimax-m3.1-flash";
+  models = ["z-ai/glm-5.3-flash", "~deepseek/deepseek-flash-latest", "meta/muse-spark-1.3-contributor"];
+  defaultModel = "z-ai/glm-5.3-flash";
 
   private client: OpenAI;
 
@@ -43,14 +54,17 @@ export class OpenRouterProvider implements LLMProvider {
   async generateResponse(
     params: GenerationParams & { model?: string }
   ): Promise<LLMResponse> {
-    const response = await this.client.chat.completions.create({
-      model: params.model ?? this.defaultModel,
+    const model = params.model ?? this.defaultModel;
+    const body: OpenRouterBody<ChatCompletionCreateParamsNonStreaming> = {
+      model,
       messages: this.toOpenAIMessages(params.messages),
       temperature: params.temperature ?? 0.7,
       max_tokens: params.maxTokens ?? 2048,
       // OpenRouter's standardized reasoning control (see reasoningParams).
       ...reasoningParams(params),
-    }, { signal: params.signal });
+      provider: openRouterProviderPref(model),
+    };
+    const response = await this.client.chat.completions.create(body, { signal: params.signal });
 
     const choice = response.choices[0];
     return {
@@ -69,14 +83,17 @@ export class OpenRouterProvider implements LLMProvider {
   async *streamResponse(
     params: GenerationParams & { model?: string }
   ): AsyncIterable<string> {
-    const stream = await this.client.chat.completions.create({
-      model: params.model ?? this.defaultModel,
+    const model = params.model ?? this.defaultModel;
+    const body: OpenRouterBody<ChatCompletionCreateParamsStreaming> = {
+      model,
       messages: this.toOpenAIMessages(params.messages),
       temperature: params.temperature ?? 0.7,
       max_tokens: params.maxTokens ?? 2048,
       ...reasoningParams(params),
+      provider: openRouterProviderPref(model),
       stream: true,
-    }, { signal: params.signal });
+    };
+    const stream = await this.client.chat.completions.create(body, { signal: params.signal });
 
     for await (const chunk of stream) {
       const content = chunk.choices[0]?.delta?.content;

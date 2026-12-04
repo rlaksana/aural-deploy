@@ -56,10 +56,10 @@ test("getGeneratorModelChain is primary + fallback once OPENROUTER_API_KEY exist
     },
     () => {
       assert.deepEqual(getGeneratorModelChain(), [
-        "minimax/minimax-m3.1-flash",
-        "tencent/hy4-flash",
+        "z-ai/glm-5.3-flash",
+        "~deepseek/deepseek-flash-latest",
       ]);
-      assert.equal(resolveGeneratorModel(), "minimax/minimax-m3.1-flash");
+      assert.equal(resolveGeneratorModel(), "z-ai/glm-5.3-flash");
     },
   );
 });
@@ -73,10 +73,10 @@ test("getGeneratorModelChain ignores AI_MODEL override (gateway is not the gener
     },
     () => {
       assert.deepEqual(getGeneratorModelChain(), [
-        "minimax/minimax-m3.1-flash",
-        "tencent/hy4-flash",
+        "z-ai/glm-5.3-flash",
+        "~deepseek/deepseek-flash-latest",
       ]);
-      assert.equal(resolveGeneratorModel(), "minimax/minimax-m3.1-flash");
+      assert.equal(resolveGeneratorModel(), "z-ai/glm-5.3-flash");
     },
   );
 });
@@ -150,14 +150,14 @@ test("streaming: a partial yield pins the stream — original error, fallback ne
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           streamResponse: async function* () {
             yield "a";
             yield "b";
             throw new Error("primary transport died mid-stream");
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           streamResponse: async function* () {
             fallbackCalls += 1;
             yield "fallback";
@@ -180,13 +180,13 @@ test("streaming: a pre-yield failure falls back transparently", async () => {
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           streamResponse: async function* () {
             primaryCalls += 1;
             throw new Error("primary down");
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           streamResponse: async function* () {
             yield "f1";
             yield "f2";
@@ -206,12 +206,12 @@ test("streaming: both models failing pre-yield rejects with the LAST error", asy
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           streamResponse: async function* () {
             throw new Error("primary down");
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           streamResponse: async function* () {
             throw new Error("fallback also down");
           },
@@ -232,13 +232,13 @@ test("streaming: a clean full stream never touches the fallback", async () => {
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           streamResponse: async function* () {
             yield "x";
             yield "y";
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           streamResponse: async function* () {
             fallbackCalls += 1;
             yield "unused";
@@ -257,12 +257,12 @@ test("chat: primary failure falls back; both failing throws the last error", asy
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           generateResponse: async () => {
             throw new Error("primary chat down");
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           generateResponse: async () => ({ content: "recovered", finishReason: "stop" }),
         },
       },
@@ -276,12 +276,12 @@ test("chat: primary failure falls back; both failing throws the last error", asy
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           generateResponse: async () => {
             throw new Error("primary chat down");
           },
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           generateResponse: async () => {
             throw new Error("fallback chat down");
           },
@@ -302,10 +302,10 @@ test("chat: a healthy primary never calls the fallback", async () => {
   await withEnv(TWO_MODEL_ENV, () =>
     withFakedProviders(
       {
-        "minimax/minimax-m3.1-flash": {
+        "z-ai/glm-5.3-flash": {
           generateResponse: async () => ({ content: "primary answer", finishReason: "stop" }),
         },
-        "tencent/hy4-flash": {
+        "~deepseek/deepseek-flash-latest": {
           generateResponse: async () => {
             fallbackCalls += 1;
             return { content: "unused", finishReason: "stop" };

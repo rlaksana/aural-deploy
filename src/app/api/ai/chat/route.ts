@@ -2,7 +2,11 @@ import { buildInterviewerPrompt } from "@/lib/ai/prompts/interviewer";
 import { withAnswerKeys, type KeyedQuestion } from "@/lib/answer-keys";
 import { getProvider, PRIMARY_TEXT_MODEL } from "@/lib/ai/registry";
 import type { LLMMessage } from "@/lib/ai/types";
-import { resolveChatAdvance } from "@/lib/chat-advance";
+import {
+  countFollowUpsAsked,
+  hasAnswerOnRecord,
+  resolveChatAdvance,
+} from "@/lib/chat-advance";
 import { resolveChoiceQuestionFlow } from "@/lib/choice-question-flow";
 import { resolveDeterministicFlow } from "@/lib/deterministic-flow";
 import { maxFollowUpsForDepth } from "@/lib/follow-up-depth";
@@ -15,6 +19,24 @@ const log = createLogger("api/ai/chat");
 
 const CODING_CODE_MAX_CHARS = 20_000;
 const CODING_OUTPUT_MAX_CHARS = 2_000;
+
+/** Spoken lead-in used when the spent follow-up budget, not the model, advances. */
+const THANKS_BY_LANGUAGE: Record<string, string> = {
+  en: "Thanks for your answer.",
+  id: "Baik, terima kasih atas jawabannya.",
+  zh: "好的，谢谢你的回答。",
+  es: "Gracias por tu respuesta.",
+  fr: "Merci pour votre réponse.",
+};
+
+/** Deterministic wrap-up when the spent budget, not the model, ends the interview. */
+const CLOSING_BY_LANGUAGE: Record<string, string> = {
+  en: "Thank you — that completes the interview.",
+  id: "Terima kasih, interview selesai.",
+  zh: "谢谢，面试到此结束。",
+  es: "Gracias, la entrevista ha terminado.",
+  fr: "Merci, l'entretien est terminé.",
+};
 
 /**
  * Parse the client-supplied coding context (current editor snapshot +
@@ -84,7 +106,7 @@ export async function POST(req: Request) {
       (interview.questions ?? []) as KeyedQuestion[],
     )) as typeof interview.questions;
 
-    // The live-interviewer chat runs on OpenRouter (MiniMax M3.1 Flash) — the
+    // The live-interviewer chat runs on OpenRouter (GLM 5.3 Flash) — the
     // same primary as the generator pipelines. The old LiteLLM gateway
     // (api-eng.andalsoftware.com) rejects datacenter IPs including Vercel's,
     // which turned every LLM turn into a ~35s connection timeout; OpenRouter
@@ -112,7 +134,11 @@ export async function POST(req: Request) {
       .select("currentQuestionId")
       .eq("id", sessionId)
       .single();
-    const questions = (interview.questions ?? []) as { id: string; text: string }[];
+    const questions = (interview.questions ?? []) as {
+      id: string;
+      text: string;
+      description?: string | null;
+    }[];
     const serverIndex = questions.findIndex(
       (q) =>
         q.id ===
@@ -151,22 +177,24 @@ export async function POST(req: Request) {
             (interview as { followUpDepth?: string | null }).followUpDepth,
             ((interview.questions ?? []) as { type?: string }[])[questionIndex]?.type,
           );
-    let assistantTurnsOnQuestion: number | undefined;
+    let followUpsAskedOnQuestion: number | undefined;
     let currentQuestionAnswered: boolean | undefined;
     if (followUpBudget !== undefined) {
       const currentQuestionId = questions[questionIndex]?.id;
       if (currentQuestionId) {
         const { data: questionRows } = await supabaseAdmin
           .from("messages")
-          .select("role")
+          .select("role, content, timestamp")
           .eq("sessionId", sessionId)
-          .eq("questionId", currentQuestionId);
-        assistantTurnsOnQuestion = (questionRows ?? []).filter(
-          (row) => row.role === "ASSISTANT",
-        ).length;
-        currentQuestionAnswered = (questionRows ?? []).some(
-          (row) => row.role === "USER",
-        );
+          .eq("questionId", currentQuestionId)
+          .order("timestamp", { ascending: true });
+        const rows = (questionRows ?? []) as {
+          role: string;
+          content?: string | null;
+          timestamp?: string | null;
+        }[];
+        followUpsAskedOnQuestion = countFollowUpsAsked(rows);
+        currentQuestionAnswered = hasAnswerOnRecord(rows);
       }
     }
 
@@ -193,19 +221,32 @@ export async function POST(req: Request) {
     const responseContent = detFlow?.content ?? choiceFlow?.content ?? response?.content ?? "";
     const isDeterministicChoiceFlow = choiceFlow !== null;
 
-    const { questionAdvanced, isComplete, cleanContent, markerComplete, advancedWithoutMarker } =
-      resolveChatAdvance({
-        responseContent,
-        detFlow,
-        choiceFlow,
-        manualNavigation,
-        currentQuestionIndex: questionIndex,
-        questions,
-        conversationHistory,
-        followUpBudget,
-        assistantTurnsOnQuestion,
-        currentQuestionAnswered,
-      });
+    const advance = resolveChatAdvance({
+      responseContent,
+      detFlow,
+      choiceFlow,
+      manualNavigation,
+      currentQuestionIndex: questionIndex,
+      questions,
+      conversationHistory,
+      followUpBudget,
+      followUpsAskedOnQuestion,
+      currentQuestionAnswered,
+    });
+    const { questionAdvanced, isComplete, markerComplete, advancedWithoutMarker } = advance;
+
+    // The budget force advances even when the model replied with a follow-up on
+    // the OLD question (LIGHT has zero follow-up allowance). Persisting that
+    // follow-up under the next question id misattributes the candidate's next
+    // answer, so replace it with a deterministic transition to the next script.
+    const nextQuestion = advance.forcedByBudget ? questions[questionIndex + 1] : undefined;
+    const cleanContent = advance.forcedComplete
+      ? (CLOSING_BY_LANGUAGE[interview.language] ?? CLOSING_BY_LANGUAGE.en)
+      : nextQuestion
+        ? `${THANKS_BY_LANGUAGE[interview.language] ?? THANKS_BY_LANGUAGE.en} ${nextQuestion.text}${
+            nextQuestion.description ? ` (${nextQuestion.description})` : ""
+          }`
+        : advance.cleanContent;
 
     if (markerComplete && !isComplete) {
       log.info("Suppressed premature [INTERVIEW_COMPLETE] marker", {

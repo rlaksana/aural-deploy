@@ -4,6 +4,10 @@ import { z } from "zod";
 
 import { repairStructured, AiRepairError, autoCloseJson, recoverTruncated } from "../src/lib/ai/repair";
 import { REPAIR_MODEL } from "../src/lib/ai/registry";
+import {
+  OPENROUTER_PROVIDER_PREF,
+  openRouterProviderPref,
+} from "../src/lib/ai/openrouter-routing";
 import { buildSummaryReportSchema } from "../src/lib/ai/generated-schema";
 import type { LLMMessage } from "../src/lib/ai/types";
 
@@ -170,8 +174,13 @@ test("truncated raw with an invalid escape recovers with ZERO repair calls", asy
 });
 
  test("REPAIR_MODEL is the OpenRouter slug, not the direct-provider model name", () => {
-  assert.equal(REPAIR_MODEL, "tencent/hy4-flash");
+  assert.equal(REPAIR_MODEL, "meta/muse-spark-1.3-contributor");
   assert.notEqual(REPAIR_MODEL, "MiniMax-M3.1-Flash-Preview");
+});
+
+test("quantization filter exempts single-provider models", () => {
+  assert.deepEqual(openRouterProviderPref("meta/muse-spark-1.3-contributor"), {});
+  assert.deepEqual(openRouterProviderPref("z-ai/glm-5.3-flash"), OPENROUTER_PROVIDER_PREF);
 });
 
 // ── Summary report schema (the repairStructured contract for /api/ai/summarize)

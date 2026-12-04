@@ -29,7 +29,7 @@ Rules:
 - Extract ALL contact info including email and phone carefully
 - Return ONLY the JSON object, no markdown fences, no explanation`;
 
-// Resume parsing runs on OpenRouter (MiniMax M3.1 Flash) like every other
+// Resume parsing runs on OpenRouter (GLM 5.3 Flash) like every other
 // text-LLM route — the old gateway env (AI_BASE_URL/AI_MODEL/AI_API_KEY) is dormant.
 export async function POST(req: Request) {
   try {

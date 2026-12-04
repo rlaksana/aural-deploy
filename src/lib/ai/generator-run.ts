@@ -9,7 +9,7 @@ import type { GenerationParams, LLMResponse } from "./types";
 const log = createLogger("ai/generator-run");
 
 /**
- * Generator model chain: MiniMax M3.1 Flash primary, Tencent HY4 Flash
+ * Generator model chain: GLM 5.3 Flash primary, DeepSeek Flash
  * fallback — both on OpenRouter, so the chain is fixed once the key exists.
  */
 export function getGeneratorModelChain(): string[] {
